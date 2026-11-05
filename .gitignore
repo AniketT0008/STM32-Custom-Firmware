@@ -1,0 +1,8 @@
+# Generated AVR build artifacts
+*.elf
+*.hex
+*.o
+*.eep
+
+# Machine-specific VS Code compiler configuration
+.vscode/c_cpp_properties.json
