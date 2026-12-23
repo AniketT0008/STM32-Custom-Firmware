@@ -3,7 +3,6 @@
 volatile uint8_t heartbeat_flag = 0; 
 uint32_t heartbeat_count = 0;
 
-
 //Sending charcters
 void uart_send_char(char a){
     while(((1<<7) & (USART2->SR)) == 0){
@@ -49,14 +48,13 @@ void number(uint32_t counter, char d[]){
 }
 
 void uart_send_string_counter(char a[], uint32_t counter){
-    int x = length(counter);
     char d[12];
     number(counter, d);
 
     uart_send_string(a);
     uart_send_string(": ");
     uart_send_string(d);//d is a null terminated char array, as it continues to loop until \0 is reached
-    uart_send_string("\r\n\0");
+    uart_send_string("\r\n");
 }
 
 // Executed approximately every 500 milliseconds
@@ -152,7 +150,7 @@ int main(){
         if(heartbeat_flag == 1){
             heartbeat_count += 1;
             heartbeat_flag = 0;
-            uart_send_string_counter("Heartbeat:", heartbeat_count);
+            uart_send_string_counter("Heartbeat", heartbeat_count);
         }
     }
 }
