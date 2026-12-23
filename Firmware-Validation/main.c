@@ -1,14 +1,10 @@
 #include "stm32f446xx.h"
 
 volatile uint8_t heartbeat_flag = 0; 
-uint32_t heartbeat_count = 0;
+volatile uint8_t received_char;
+volatile uint8_t rx_flag;
 
-//reciving chars
-char uart_read_char(void){
-    while(((1<<5) & (USART2->SR)) == 0){
-    }
-    return USART2->SR;
-}
+uint32_t heartbeat_count = 0;
 
 //Sending charcters
 void uart_send_char(char a){
@@ -72,6 +68,13 @@ void TIM2_IRQHandler(void){
     // Allows subsequent update interrupts to be handled
     TIM2->SR = 0;
     heartbeat_flag = 1;
+}
+
+void USART2_IRQHandler(void){
+    if(((1<<5)&(USART2 -> SR)) != 0){
+        received_char = USART2 -> DR;
+        rx_flag = 1;
+    }
 }
 
 int main(){
@@ -148,6 +151,8 @@ int main(){
     USART2->CR1 |= (1<<3);
     // Enable the receiver (RE, bit 2)
     USART2->CR1 |= (1<<2);
+    // Enable the receiver (RXNEIE, bit 5)
+    USART2->CR1 |= (1<<5);
 
 
     // Enable timer update interrupt requests (UIE, bit 0)
@@ -157,6 +162,9 @@ int main(){
     // Enable TIM2 interrupts in the
     // Nested Vectored Interrupt Controller (NVIC)
     NVIC_EnableIRQ(TIM2_IRQn);
+
+    //Enables the RXNEIE interrupts
+    NVIC_EnableIRQ(USART2_IRQn);
 
     // Start the timer by enabling CEN (Counter Enable, bit 0)
     TIM2->CR1 |= (1<<0);
