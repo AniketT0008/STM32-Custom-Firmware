@@ -77,6 +77,8 @@ int main(){
     // Start the timer by enabling CEN (Counter Enable, bit 0)
     TIM2->CR1 |= (1<<0);
 
+    uart_send_char('H');
+    uart_send_char('i');
     while(1){
         // Check TXE (Transmit Data Register Empty, bit 7)
         // TXE = 1 means the data register can accept another byte
@@ -95,4 +97,12 @@ void TIM2_IRQHandler(void){
     // Clear timer status flags, including UIF
     // Allows subsequent update interrupts to be handled
     TIM2->SR = 0;
+}
+
+
+void uart_send_char(char a){
+    while(((1<<7) & (USART2->SR)) == 0){
+        // Wait until the transmit data register is empty
+    }
+    USART2->DR = a;
 }
