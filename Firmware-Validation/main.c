@@ -3,6 +3,13 @@
 volatile uint8_t heartbeat_flag = 0; 
 uint32_t heartbeat_count = 0;
 
+//reciving chars
+char uart_read_char(void){
+    while(((1<<5) & (USART2->SR)) == 0){
+    }
+    return USART2->SR;
+}
+
 //Sending charcters
 void uart_send_char(char a){
     while(((1<<7) & (USART2->SR)) == 0){
@@ -74,6 +81,9 @@ int main(){
     // Read back the register to allow the clock to become active
     (void)RCC->AHB1ENR;
     // Configure PA5 as a general-purpose output (01) for the LED
+    GPIOA->MODER |= (1<<7);    // Set bit 10
+    GPIOA->MODER &= ~(1<<6);   // Clear bit 11
+
     GPIOA->MODER |= (1<<10);    // Set bit 10
     GPIOA->MODER &= ~(1<<11);   // Clear bit 11
 
@@ -110,6 +120,11 @@ int main(){
     GPIOA->AFR[0] |= (1<<10);
     GPIOA->AFR[0] &= ~(1<<11);
 
+    GPIOA->AFR[0] |= (1<<12);
+    GPIOA->AFR[0] |= (1<<13);
+    GPIOA->AFR[0] |= (1<<14);
+    GPIOA->AFR[0] &= ~(1<<15);
+
 
     // Configure baud rate to approximately 115200
     // Assuming a 16 MHz APB1 clock and 16x oversampling
@@ -131,6 +146,8 @@ int main(){
     USART2->CR1 |= (1<<13);
     // Enable the transmitter (TE, bit 3)
     USART2->CR1 |= (1<<3);
+    // Enable the receiver (RE, bit 2)
+    USART2->CR1 |= (1<<2);
 
 
     // Enable timer update interrupt requests (UIE, bit 0)
