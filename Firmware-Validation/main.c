@@ -1,5 +1,9 @@
 #include "stm32f446xx.h"
 
+volatile uint8_t heartbeat_flag = 0; 
+uint32_t heartbeat_count = 0;
+
+
 //Sending charcters
 void uart_send_char(char a){
     while(((1<<7) & (USART2->SR)) == 0){
@@ -15,6 +19,46 @@ void uart_send_string(char a[]){
     }
 }
 
+int length(uint32_t a){
+    if(a == 0){
+        return 1;
+    }
+    int count = 0;
+    while(1){
+        if(a == 0){
+            return count;
+        }
+        a = a/10;
+        count++;
+    }
+}
+uint32_t power(uint32_t base, int exponent){
+    uint32_t x = 1; 
+    for(int i = 0; i < exponent; i++){
+        x *= base;
+    }
+    return x;
+}
+
+void number(uint32_t counter, char d[]){
+    int x = length(counter);
+    for(int i = 0; i < x; i++){
+        d[i] = ((counter / power(10, (x-1)-i)) % 10) + '0';
+    }
+    d[x] = '\0';
+}
+
+void uart_send_string_counter(char a[], uint32_t counter){
+    int x = length(counter);
+    char d[12];
+    number(counter, d);
+
+    uart_send_string(a);
+    uart_send_string(": ");
+    uart_send_string(d);//d is a null terminated char array, as it continues to loop until \0 is reached
+    uart_send_string("\r\n\0");
+}
+
 // Executed approximately every 500 milliseconds
 void TIM2_IRQHandler(void){
     // Toggle PA5 (onboard LED) using XOR
@@ -22,6 +66,7 @@ void TIM2_IRQHandler(void){
     // Clear timer status flags, including UIF
     // Allows subsequent update interrupts to be handled
     TIM2->SR = 0;
+    heartbeat_flag = 1;
 }
 
 int main(){
@@ -100,16 +145,14 @@ int main(){
 
     // Start the timer by enabling CEN (Counter Enable, bit 0)
     TIM2->CR1 |= (1<<0);
+    uart_send_string("System initialized\r\n");
 
     while(1){
-        // Check TXE (Transmit Data Register Empty, bit 7)
-        // TXE = 1 means the data register can accept another byte
-        if(((1<<7) & (USART2->SR)) == (1<<7)){
-            // Write ASCII character 'A' (65) into the data register
-            // USART2 automatically shifts the bits out through PA2
-            USART2->DR = 'A';
+
+        if(heartbeat_flag == 1){
+            heartbeat_count += 1;
+            heartbeat_flag = 0;
+            uart_send_string_counter("Heartbeat:", heartbeat_count);
         }
     }
-    uart_send_char('H');
-    uart_send_char('i');
 }
