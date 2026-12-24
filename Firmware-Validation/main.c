@@ -73,6 +73,28 @@ void number(uint32_t counter, char d[]){
     d[x] = '\0';
 }
 
+void uart_send_string_counter(char a[], uint32_t counter){
+    char d[12];
+    number(counter, d);
+
+    uart_send_string(a);
+    uart_send_string(": ");
+    uart_send_string(d);
+    uart_send_string("\r\n");
+}
+void reset_errors(){
+    NVIC_DisableIRQ(USART2_IRQn);
+    uart_overrun_count = 0;
+    rx_overflow_count = 0;
+    NVIC_EnableIRQ(USART2_IRQn);
+    uart_send_string("Errors reset successfully\r\n");
+}
+
+void send_errors(){
+    uart_send_string_counter("UART Overruns", uart_overrun_count);
+    uart_send_string_counter("Buffer Overflows", rx_overflow_count);
+}
+
 void send_status(){
     uart_send_string("SYSTEM STATUS\r\n");
     uart_send_string_counter("Heartbeat", heartbeat_count);
@@ -82,18 +104,7 @@ void send_status(){
     else{
         uart_send_string("LED MODE: MANUAL\r\n");
     }
-    uart_send_string_counter("UART Overruns", uart_overrun_count);
-    uart_send_string_counter("Buffer Overflows", rx_overflow_count);
-}
-
-void uart_send_string_counter(char a[], uint32_t counter){
-    char d[12];
-    number(counter, d);
-
-    uart_send_string(a);
-    uart_send_string(": ");
-    uart_send_string(d);
-    uart_send_string("\r\n");
+    send_errors();
 }
 
 void process_command(char command[]){
@@ -104,22 +115,26 @@ void process_command(char command[]){
         uart_send_string("LED ON\r\n");
         led_auto = 0;
         GPIOA->ODR |= (1<<5);
-        mode = "MANUAL";
     }
     else if(string_equal(command, "LED OFF")||string_equal(command, "LED_OFF")){
         uart_send_string("LED OFF\r\n");
         led_auto = 0;
         GPIOA->ODR &= ~(1<<5);
-        mode = "MANUAL";
     }
     else if(string_equal(command, "LED AUTO")||string_equal(command, "LED_AUTO")){
         uart_send_string("LED AUTO\r\n");
         led_auto = 1;
-        mode = "AUTO";
     }
     else if(string_equal(command, "STATUS")||string_equal(command, "status")){
         uart_send_string("STATUS\r\n");
         send_status();
+    }
+    else if(string_equal(command, "ERRORS")||string_equal(command, "errors")){
+        uart_send_string("ERRORS\r\n");
+        send_errors();
+    }
+    else if(string_equal(command, "RESET ERRORS")||string_equal(command, "RESET_ERRORS")){
+        reset_errors();
     }
     else{
         uart_send_string("Unknown command\r\n");
