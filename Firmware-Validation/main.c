@@ -7,9 +7,8 @@ volatile uint8_t rx_head;
 volatile uint8_t rx_tail;
 volatile uint32_t rx_overflow_count;
 volatile uint8_t heartbeat_flag = 0; 
-volatile uint8_t received_char;
-volatile uint8_t rx_flag;
 volatile uint32_t uart_overrun_count = 0;
+uint8_t command_overflow = 0;
 
 uint32_t heartbeat_count = 0;
 
@@ -185,14 +184,32 @@ int main(){
     TIM2->CR1 |= (1<<0);
     uart_send_string("System initialized\r\n");
 
-    while(1){
-        
-        if(rx_flag == 1){
-            uint8_t x = received_char;
-            rx_flag = 0; 
-            uart_send_char(x);
-        }
+    char command_buffer[64];
+    uint8_t command_index = 0;
+    uint8_t command_overflow = 0;
 
+    while(1){
+        if(rx_head != rx_tail){
+            uint8_t x = rx_buffer[rx_tail];
+            rx_tail = (rx_tail + 1) % RX_BUFFER_SIZE;
+            if(x == '\r' || x == '\n'){
+                if(command_index > 0 && command_overflow == 0){
+                    command_buffer[command_index] = '\0';
+                    uart_send_string(command_buffer);
+                }
+                command_index = 0;
+                command_overflow = 0;
+            }
+            else if(command_overflow == 0){
+                if(command_index < 63){
+                    command_buffer[command_index] = x;
+                    command_index++;
+                }
+                else{
+                    command_overflow = 1;
+                }
+            }
+        }
         //Sending the heartbeat here so the timer interrupt doesn't have to wait for UART
         if(heartbeat_flag == 1){
             heartbeat_count += 1;
