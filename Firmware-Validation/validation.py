@@ -7,12 +7,28 @@ stm = serial.Serial("COM5", 115200, timeout=1)
 
 x = 0
 print(stm.is_open)
-for i in range(1000):
+
+stm.write(b"heartbeat off\r\n")
+print(stm.readline())
+
+stm.write(b"reset errors\r\n")
+print(stm.readline())
+
+stm.write(b"reset count\r\n")
+print(stm.readline())
+
+for i in range(100000):
     stm.write(b"PING\r\n")
-    if(stm.readline() != b'PONG\r\n'):
+    g = stm.readline()
+    if(g != b'PONG\r\n'):
         x+= 1
+        print(g)
+    if(i % 10000 == 0):
+        print("Working")
 
 print(x)
+stm.write(b"ERRORS\r\n")
+print(stm.readline())
 
 stm.close()
 print(stm.is_open)

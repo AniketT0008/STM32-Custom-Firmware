@@ -1,0 +1,155 @@
+# STM32F446RE firmware validation log
+
+**Run 001** — 998 of 1,000 first reads matched PONG exactly (99.8%). Two reads differed (0.2%). The test did not record those bytes, so delivery reliability is still unknown.
+
+## Build and hardware milestones
+
+| Stage | Work and evidence |
+|---|---|
+| Bare-metal setup | Built with Arm GNU GCC for Cortex-M4 Thumb, CMSIS device/core headers, startup and system objects, and a linker script. Used register-level C. Early linker warnings involved unused OS syscall stubs. |
+| GPIO and timers | Enabled GPIOA through RCC AHB1 and TIM2 through APB1. PA5 drives LD2. With a 16 MHz timer clock, PSC 15999 and ARR 499 give one update every 500 ms. Configured UG, UIF, UIE, NVIC and CEN. Observed LED blinking. Interrupt sets a flag and main counts serviced heartbeats. Multiple ticks can merge if main stalls. |
+| First flash | Pico H CMSIS-DAP over SWD identified a Cortex-M4 with 512 KiB flash. Early writes stalled or fell back to single accesses. The earlier TX build subsequently verified 1,972 bytes in OpenOCD. RAM counter advanced from 26 to 29. |
+| UART transmission | Configured USART2 on PA2 AF7 with BRR 139 at 16 MHz PCLK1, 115200 baud, 8N1. Implemented TXE polling, character and string output, decimal conversion and numbered heartbeat messages. |
+| Reception | Configured PA3 AF7, RE, RXNEIE and the USART2 IRQ. Moved from polling to an interrupt-driven single-byte echo, then a 64-slot circular buffer with 63 usable slots. The ISR reads SR then DR, counts ORE events and drops a new byte if the software queue is full. Main consumes bytes in order. |
+| Command processing | Implemented null termination, CR/LF handling, ignoring empty lines, and discarding oversized commands through the next delimiter. Input limit is 63 bytes before normalization. ASCII lowercase becomes uppercase, underscores become spaces, repeated and outer spaces are removed. Whitespace-only input currently produces Unknown command. |
+| Controls and diagnostics | Manual LED control leaves timer events running. Disabling heartbeat output leaves counting enabled. STATUS includes mode, heartbeat and errors. RESET ERRORS masks USART2 IRQ during counter reset. Hardware overruns and software queue drops are separate counters. |
+| USB troubleshooting | Initially no serial port on the onboard connection. Restored CN2 jumpers for onboard debugging and replaced Mini-B cable. Windows detected ST-LINK/V2-1 on COM5, VID 0483, PID 374B. Python 3.11 with pySerial 3.5 opened and closed the port successfully. |
+| Earlier firmware serial check | Received consecutive heartbeat values 2880–2884 and, in another capture, 6–10. This confirmed the board-to-laptop path. |
+| Command firmware flash | Rebuilt and linked both IRQ handlers. GNU size reported text 3936, data 8, BSS 1656 bytes. OpenOCD could not open onboard debug interface (Windows code 28). Copied latest.bin to NOD_F446RE programming drive. No FAIL.TXT appeared. Confirmed execution by serial responses. No independent flash readback for this build. |
+
+## Command coverage on the physical board
+
+| Command | Evidence |
+|---|---|
+| PING | Received PONG in a direct test. Repeated test below. |
+| STATUS | Sent mixed-case input with two spaces on each side. Report received below. |
+| LED ON, LED OFF, LED AUTO | Implemented. Verify physical state and persistence across timer ticks. |
+| HEARTBEAT ON, HEARTBEAT OFF | Implemented. Check silence, continued counting and resumption. |
+| ERRORS, RESET ERRORS | Implemented. STATUS displayed zero counts before the repeated run. Standalone queries and reset under load still pending. |
+| RESET COUNT | Implemented. Check reset allowing for subsequent timer ticks. |
+
+Captured serial output, including surrounding heartbeat lines, for PING followed by "  sTaTuS  ":
+
+~~~text
+Heartbeat: 26
+PONG
+STATUS
+SYSTEM STATUS
+Heart Beat: ON
+Heartbeat: 26
+LED MODE: AUTO
+UART Overruns: 0
+Buffer Overflows: 0
+Heartbeat: 27
+~~~
+
+Separate software simulation covered mixed case, repeated underscores, multiple spaces and blank normalized input. Only the examples observed on the board above count as hardware evidence. Earlier compiler checks flagged signed/unsigned length comparisons and a shadowed command_overflow variable.
+
+## Run 001 — 1,000 sequential PING writes
+
+User-run Python test, COM5, 115200 8N1, one-second read timeout. Each iteration sends one command and compares exactly one line. Heartbeat output was not explicitly disabled. The final False is the expected closed-port state.
+
+### Original test snapshot
+
+~~~python
+import serial.tools.list_ports
+x = serial.tools.list_ports.comports()
+for i in x:
+    print(i.device, i.description, i.vid, i.pid)
+
+stm = serial.Serial("COM5", 115200, timeout=1)
+
+x = 0
+print(stm.is_open)
+for i in range(1000):
+    stm.write(b"PING\r\n")
+    if(stm.readline() != b'PONG\r\n'):
+        x+= 1
+
+print(x)
+
+stm.close()
+print(stm.is_open)
+~~~
+
+### Recorded terminal output
+
+~~~text
+COM5 USB Serial Device (COM5) 1155 14155
+True
+2
+False
+~~~
+
+The script counted mismatches without retaining their contents. A heartbeat, timeout, partial read or unexpected reply could each cause a mismatch. A queued PONG can be read on a later iteration. No timing or post-run counter readings were captured. The two mismatches cannot establish two lost packets or identify a cause.
+
+## Next validation steps
+
+1. Repeat with heartbeat enabled, logging iteration, elapsed time and exact bytes for unexpected lines. Wait for PONG under a fixed deadline. Record background lines separately.
+2. Repeat with heartbeat disabled after confirming its acknowledgement. Compare error counters before and after each run. Restore the original heartbeat setting.
+3. Test all remaining commands, 63/64-byte inputs, blank lines, recovery after oversized input, queue wraparound, and burst traffic.
+4. Integrate Arduino fault injection, automate pass/fail checks, and document reproducible results. Optional extension — compare interrupt and DMA reception.
+
+For each new run append the build identifier, configuration, inputs, raw observations, expected outcome, verdict and unresolved questions.
+
+## Snapshot identifiers
+
+SHA-256 values for files present when this report was prepared. The binary is the workspace build artifact. The source hash identifies the current saved file.
+
+- latest.bin — 6AC0EA3C5EB25BF5FF3272972F1E9D98CEDA8EB2BEC11D83D96CDE4257EB3B46
+- main.c — 49CEEC8FB579AC3807E2A283C0D89EB4A15DD935D255F086A6E110D69CCFAC78
+
+## Run 002 — 10,000 PING writes with heartbeat enabled
+
+User-run test on COM5. One readline per write, logging every nonmatching line. 9,986 exact PONG reads (99.86%), 12 heartbeat lines and 2 Unknown command replies. No empty reads reported. Iteration numbers, remaining queued replies and error counter deltas were not captured.
+
+~~~python
+x = 0
+print(stm.is_open)
+for i in range(10000):
+    stm.write(b"PING\r\n")
+    g = stm.readline()
+    if g != b"PONG\r\n":
+        x += 1
+        print(g)
+print(x)
+~~~
+
+Reported output including port state before and after the loop
+
+~~~text
+True
+b'Heartbeat: 2053\r\n'
+b'Heartbeat: 2054\r\n'
+b'Heartbeat: 2055\r\n'
+b'Heartbeat: 2056\r\n'
+b'Heartbeat: 2057\r\n'
+b'Heartbeat: 2058\r\n'
+b'Heartbeat: 2059\r\n'
+b'Heartbeat: 2060\r\n'
+b'Heartbeat: 2061\r\n'
+b'Heartbeat: 2062\r\n'
+b'Heartbeat: 2063\r\n'
+b'Heartbeat: 2064\r\n'
+b'Unknown command\r\n'
+b'Unknown command\r\n'
+14
+False
+~~~
+
+A heartbeat consumes a read and permits another write before the previous reply is read. Responses can queue. Unknown command means the parser rejected input. Byte loss is possible but unconfirmed. Next compare ERRORS before and after with no intervening reset, and log unexpected lines while waiting for a command reply under a fixed deadline.
+
+## Run 003 — 100,000 PING writes with heartbeat enabled
+
+User ran the same one-line-per-write test with 100,000 iterations. Of 196 nonmatching reads, 106 were numbered heartbeats (3 through 108) and 90 were Unknown command. 99,804 reads matched PONG. The next single read after sending ERRORS returned PONG, confirming a delayed reply. Counts describe reads, not individual command delivery.
+
+Follow-up on COM5 at 115200 baud without clearing counters, reading through the final diagnostic line:
+
+~~~text
+Heartbeat: 271
+ERRORS
+UART Overruns: 0
+Buffer Overflows: 618
+~~~
+
+The board reported 618 cumulative software byte drops and zero hardware overruns. No immediate pre-run baseline, so the run-specific delta is unknown. Missing bytes can corrupt commands. A heartbeat can let the sender issue another request before the previous PONG is read. Next measure before/after counters and wait for each actual reply with a deadline while recording heartbeats separately.
