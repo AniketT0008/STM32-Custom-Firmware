@@ -174,6 +174,12 @@ int main(){
     uart_send_string("System initialized\r\n");
 
     while(1){
+        
+        if(rx_flag == 1){
+            uint8_t x = received_char;
+            rx_flag = 0; 
+            uart_send_char(x);
+        }
 
         //Sending the heartbeat here so the timer interrupt doesn't have to wait for UART
         if(heartbeat_flag == 1){
