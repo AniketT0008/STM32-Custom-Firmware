@@ -3,6 +3,7 @@
 volatile uint8_t heartbeat_flag = 0; 
 volatile uint8_t received_char;
 volatile uint8_t rx_flag;
+volatile uint32_t uart_overrun_count = 0;
 
 uint32_t heartbeat_count = 0;
 
@@ -71,9 +72,16 @@ void TIM2_IRQHandler(void){
 }
 
 void USART2_IRQHandler(void){
-    if(((1<<5)&(USART2 -> SR)) != 0){
-        received_char = USART2 -> DR;
-        rx_flag = 1;
+    uint32_t status = USART2 -> SR; 
+    if((((1<<5)&(status)) != 0) || (((1<<3)&(status)) != 0)){
+        uint8_t data = USART2->DR;
+        if(((1<<3)&(status)) != 0){
+            uart_overrun_count++;
+        }
+        if(((1<<5)&(status)) != 0 ){
+            rx_flag = 1;
+            received_char = data;
+        }
     }
 }
 
