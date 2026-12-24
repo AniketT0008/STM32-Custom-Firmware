@@ -153,3 +153,18 @@ Buffer Overflows: 618
 ~~~
 
 The board reported 618 cumulative software byte drops and zero hardware overruns. No immediate pre-run baseline, so the run-specific delta is unknown. Missing bytes can corrupt commands. A heartbeat can let the sender issue another request before the previous PONG is read. Next measure before/after counters and wait for each actual reply with a deadline while recording heartbeats separately.
+
+## Run 004 — 100,000 sequential PING commands with heartbeat disabled
+
+User first sent HEARTBEAT OFF and read its acknowledgement, sent RESET ERRORS and read its acknowledgement, then RESET COUNT and read its acknowledgement. The test loop wrote one PING and read one line before sending the next. It reported 0 mismatches out of 100,000 and printed Working every 10,000 iterations. The first read after sending ERRORS showed only the heading because the test read only one line.
+
+A follow-up query read the complete three-line response:
+
+~~~text
+ERRORS
+UART Overruns: 0
+Buffer Overflows: 0
+~~~
+
+This run demonstrates 100,000 exact PONG replies with the heartbeat output disabled and counters reset. Both diagnostic counters were zero at the follow-up read. Combined with Run 003, the evidence points to background heartbeat lines causing the test to issue new PING requests while older PONGs remained unread. This created a burst that filled the software receive queue. It does not establish why Run 003's unknown commands occurred individually, and no per-byte trace exists.
+
