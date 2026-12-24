@@ -9,6 +9,7 @@ volatile uint32_t rx_overflow_count;
 volatile uint8_t heartbeat_flag = 0; 
 volatile uint32_t uart_overrun_count = 0;
 volatile uint8_t led_auto = 1;
+uint8_t heartbeat_enabled = 1;
 
 uint8_t command_overflow = 0;
 
@@ -41,6 +42,15 @@ int length(uint32_t a){
             return count;
         }
         a = a/10;
+        count++;
+    }
+}
+int str_length(char a[]){
+    int count = 0;
+    while(1){
+        if(a[count] == '\0'){
+            return count;
+        }
         count++;
     }
 }
@@ -82,6 +92,29 @@ void uart_send_string_counter(char a[], uint32_t counter){
     uart_send_string(d);
     uart_send_string("\r\n");
 }
+void normalize_command(char command[]){
+    int x = str_length(command);
+    int write = 0; 
+
+    for(int i = 0; i < x; i++){
+        if(command[i]>= 97 && command[i] <= 122){
+            command[i] = command[i] - 32;
+        }
+        else if(command[i] == 95){
+            command[i] = ' ';
+        }
+    }
+    for(int i = 0; i < x; i++){
+        if(command[i] == 32 && (command[i] == command[i+1] || write == 0 || command[i+1] == '\0')){
+        }
+        else{
+            command[write] = command[i];
+            write++;
+        }
+    }
+    command[write] = '\0';
+}
+
 void reset_errors(){
     NVIC_DisableIRQ(USART2_IRQn);
     uart_overrun_count = 0;
@@ -97,6 +130,12 @@ void send_errors(){
 
 void send_status(){
     uart_send_string("SYSTEM STATUS\r\n");
+    if(heartbeat_enabled == 1){
+        uart_send_string("Heart Beat: ON\r\n");
+    }
+    else{
+        uart_send_string("Heartbeat: OFF\r\n");
+    }
     uart_send_string_counter("Heartbeat", heartbeat_count);
     if(led_auto == 1){
         uart_send_string("LED MODE: AUTO\r\n");
@@ -108,33 +147,46 @@ void send_status(){
 }
 
 void process_command(char command[]){
+    normalize_command(command);
     if(string_equal(command, "PING")){
         uart_send_string("PONG\r\n");
     }
-    else if(string_equal(command, "LED ON")||string_equal(command, "LED_ON")){
+    else if(string_equal(command, "LED ON")){
         uart_send_string("LED ON\r\n");
         led_auto = 0;
         GPIOA->ODR |= (1<<5);
     }
-    else if(string_equal(command, "LED OFF")||string_equal(command, "LED_OFF")){
+    else if(string_equal(command, "LED OFF")){
         uart_send_string("LED OFF\r\n");
         led_auto = 0;
         GPIOA->ODR &= ~(1<<5);
     }
-    else if(string_equal(command, "LED AUTO")||string_equal(command, "LED_AUTO")){
+    else if(string_equal(command, "LED AUTO")){
         uart_send_string("LED AUTO\r\n");
         led_auto = 1;
     }
-    else if(string_equal(command, "STATUS")||string_equal(command, "status")){
+    else if(string_equal(command, "STATUS")){
         uart_send_string("STATUS\r\n");
         send_status();
     }
-    else if(string_equal(command, "ERRORS")||string_equal(command, "errors")){
+    else if(string_equal(command, "ERRORS")){
         uart_send_string("ERRORS\r\n");
         send_errors();
     }
-    else if(string_equal(command, "RESET ERRORS")||string_equal(command, "RESET_ERRORS")){
+    else if(string_equal(command, "RESET ERRORS")){
         reset_errors();
+    }
+    else if(string_equal(command, "HEARTBEAT ON")){
+        uart_send_string("HEARTBEAT ON\r\n");
+        heartbeat_enabled = 1;
+    }
+    else if(string_equal(command, "HEARTBEAT OFF")){
+        uart_send_string("HEARTBEAT OFF\r\n");
+        heartbeat_enabled = 0;
+    }    
+    else if(string_equal(command, "RESET COUNT")){
+        heartbeat_count = 0;
+        uart_send_string("Heartbeat counter reset\r\n");
     }
     else{
         uart_send_string("Unknown command\r\n");
@@ -286,7 +338,9 @@ int main(){
         if(heartbeat_flag == 1){
             heartbeat_count += 1;
             heartbeat_flag = 0;
-            uart_send_string_counter("Heartbeat", heartbeat_count);
+            if(heartbeat_enabled == 1){
+                uart_send_string_counter("Heartbeat", heartbeat_count);
+            }
         }
     }
 }
