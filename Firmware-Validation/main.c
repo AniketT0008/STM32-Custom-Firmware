@@ -8,6 +8,8 @@ volatile uint8_t rx_tail;
 volatile uint32_t rx_overflow_count;
 volatile uint8_t heartbeat_flag = 0; 
 volatile uint32_t uart_overrun_count = 0;
+volatile uint8_t led_auto = 1;
+
 uint8_t command_overflow = 0;
 
 uint32_t heartbeat_count = 0;
@@ -50,6 +52,17 @@ uint32_t power(uint32_t base, int exponent){
     return x;
 }
 
+uint8_t string_equal(char a[], char b[]){
+    for(int i = 0; a[i] != '\0' || b[i] != '\0'; i++){
+        if(a[i] != b[i]){
+            return 0;
+        }
+        else{
+        }   
+    }
+    return 1;
+}
+
 void number(uint32_t counter, char d[]){
     int x = length(counter);
     for(int i = 0; i < x; i++){
@@ -58,6 +71,19 @@ void number(uint32_t counter, char d[]){
     }
     //Adding '\0' so uart_send_string knows where to stop
     d[x] = '\0';
+}
+
+void send_status(){
+    uart_send_string("SYSTEM STATUS\r\n");
+    uart_send_string_counter("Heartbeat", heartbeat_count);
+    if(led_auto == 1){
+        uart_send_string("LED MODE: AUTO\r\n");
+    }
+    else{
+        uart_send_string("LED MODE: MANUAL\r\n");
+    }
+    uart_send_string_counter("UART Overruns", uart_overrun_count);
+    uart_send_string_counter("Buffer Overflows", rx_overflow_count);
 }
 
 void uart_send_string_counter(char a[], uint32_t counter){
@@ -70,10 +96,41 @@ void uart_send_string_counter(char a[], uint32_t counter){
     uart_send_string("\r\n");
 }
 
+void process_command(char command[]){
+    if(string_equal(command, "PING")){
+        uart_send_string("PONG\r\n");
+    }
+    else if(string_equal(command, "LED ON")||string_equal(command, "LED_ON")){
+        uart_send_string("LED ON\r\n");
+        led_auto = 0;
+        GPIOA->ODR |= (1<<5);
+        mode = "MANUAL";
+    }
+    else if(string_equal(command, "LED OFF")||string_equal(command, "LED_OFF")){
+        uart_send_string("LED OFF\r\n");
+        led_auto = 0;
+        GPIOA->ODR &= ~(1<<5);
+        mode = "MANUAL";
+    }
+    else if(string_equal(command, "LED AUTO")||string_equal(command, "LED_AUTO")){
+        uart_send_string("LED AUTO\r\n");
+        led_auto = 1;
+        mode = "AUTO";
+    }
+    else if(string_equal(command, "STATUS")||string_equal(command, "status")){
+        uart_send_string("STATUS\r\n");
+        send_status();
+    }
+    else{
+        uart_send_string("Unknown command\r\n");
+    }
+}
 //TIM2 interrupts the CPU every 500 ms
 void TIM2_IRQHandler(void){
-    //Flipping PA5 to turn the LED on or off
-    GPIOA->ODR ^= (1<<5);
+    if(led_auto){
+        //Flipping PA5 to turn the LED on or off
+        GPIOA->ODR ^= (1<<5);
+    }
     //Clearing the timer flags including UIF
     TIM2->SR = 0;
     //Letting main know it's time to send the next heartbeat
@@ -195,7 +252,7 @@ int main(){
             if(x == '\r' || x == '\n'){
                 if(command_index > 0 && command_overflow == 0){
                     command_buffer[command_index] = '\0';
-                    uart_send_string(command_buffer);
+                    process_command(command_buffer);
                 }
                 command_index = 0;
                 command_overflow = 0;
