@@ -1,5 +1,11 @@
 #include "stm32f446xx.h"
 
+#define RX_BUFFER_SIZE 64
+
+volatile uint8_t rx_buffer[RX_BUFFER_SIZE];
+volatile uint8_t rx_head;
+volatile uint8_t rx_tail;
+volatile uint32_t rx_overflow_count;
 volatile uint8_t heartbeat_flag = 0; 
 volatile uint8_t received_char;
 volatile uint8_t rx_flag;
@@ -88,8 +94,14 @@ void USART2_IRQHandler(void){
         }
         //Only saving the byte if RXNE was set when I read SR
         if(((1<<5)&(status)) != 0 ){
-            rx_flag = 1;
-            received_char = data;
+            uint8_t next_head = (rx_head+1) % RX_BUFFER_SIZE;
+             if(next_head == rx_tail){
+                rx_overflow_count++;
+             }
+             else{
+                rx_buffer[rx_head] = data;
+                rx_head = next_head;
+             }
         }
     }
 }
