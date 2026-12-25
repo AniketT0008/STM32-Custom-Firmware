@@ -168,3 +168,9 @@ Buffer Overflows: 0
 
 This run demonstrates 100,000 exact PONG replies with the heartbeat output disabled and counters reset. Both diagnostic counters were zero at the follow-up read. Combined with Run 003, the evidence points to background heartbeat lines causing the test to issue new PING requests while older PONGs remained unread. This created a burst that filled the software receive queue. It does not establish why Run 003's unknown commands occurred individually, and no per-byte trace exists.
 
+
+## Run 005 - Heartbeat-aware PING validation
+
+100 PINGs passed with one heartbeat and both counters zero. A subsequent long run timed out during setup and was stopped. Cause unresolved. Later COM5 diagnostics passed one PING and 3,000 sequential requests with 12 heartbeats and both counters zero before and after.
+
+User rerun with heartbeat enabled completed 100,000 PINGs with zero missing PONGs, 417 heartbeat lines inside the loop, zero UART overruns and zero buffer overflows. Two additional heartbeats (395 and 396) consumed setup reads. Both reset acknowledgements appeared during PING index 0. Next match setup acknowledgements explicitly.

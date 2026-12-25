@@ -1,6 +1,8 @@
 #include "stm32f446xx.h"
 
 #define RX_BUFFER_SIZE 64
+#define RX_HIGH_WATERMARK 48
+#define RX_LOW_WATERMARK 16
 
 volatile uint8_t rx_buffer[RX_BUFFER_SIZE];
 volatile uint8_t rx_head;
@@ -9,10 +11,9 @@ volatile uint32_t rx_overflow_count;
 volatile uint8_t heartbeat_flag = 0; 
 volatile uint32_t uart_overrun_count = 0;
 volatile uint8_t led_auto = 1;
+uint8_t rx_paused = 0;
 uint8_t heartbeat_enabled = 1;
-
 uint8_t command_overflow = 0;
-
 uint32_t heartbeat_count = 0;
 
 //Sending one character through PA2
@@ -60,6 +61,22 @@ uint32_t power(uint32_t base, int exponent){
         x *= base;
     }
     return x;
+}
+
+int rx_buffer_count(){
+    return (rx_head - rx_tail + RX_BUFFER_SIZE) % RX_BUFFER_SIZE;
+}
+
+void update_flow_control(void){
+    uint8_t x = rx_buffer_count();
+    if(x >= RX_HIGH_WATERMARK && rx_paused == 0){
+        uart_send_char(0x13); // XOFF
+        rx_paused = 1;
+    }
+    else if(x <= RX_LOW_WATERMARK && rx_paused == 1){
+        uart_send_char(0x11); // XON        
+        rx_paused = 0;
+    }
 }
 
 uint8_t string_equal(char a[], char b[]){
@@ -313,9 +330,11 @@ int main(){
     uint8_t command_overflow = 0;
 
     while(1){
+        update_flow_control();
         if(rx_head != rx_tail){
             uint8_t x = rx_buffer[rx_tail];
             rx_tail = (rx_tail + 1) % RX_BUFFER_SIZE;
+
             if(x == '\r' || x == '\n'){
                 if(command_index > 0 && command_overflow == 0){
                     command_buffer[command_index] = '\0';
@@ -325,12 +344,13 @@ int main(){
                 command_overflow = 0;
             }
             else if(command_overflow == 0){
-                if(command_index < 63){
+                if(command_index < sizeof(command_buffer) - 1){
                     command_buffer[command_index] = x;
                     command_index++;
                 }
                 else{
                     command_overflow = 1;
+                    uart_send_string("ERROR: Command too long\r\n");
                 }
             }
         }
