@@ -18,6 +18,7 @@ char message_buffer[MESSAGE_QUEUE_SIZE][MESSAGE_BUFFER_SIZE];
 uint8_t message_head = 0;
 uint8_t message_tail = 0;
 uint8_t send_index = 0;
+uint32_t message_overflow_count;
 
 // Main writes at tx_head and the TX interrupt reads from tx_tail.
 volatile uint8_t tx_buffer[TX_BUFFER_SIZE];
@@ -117,6 +118,7 @@ uint8_t uart_send_string(char a[]){
 
     //checking if you are the end of the message array
     if(head == message_tail){
+        message_overflow_count++;
         return 0;
     }
     for(int i = 0; i <= len; i++){
@@ -173,6 +175,7 @@ void reset_errors(){
     NVIC_DisableIRQ(USART2_IRQn);
     uart_overrun_count = 0;
     rx_overflow_count = 0;
+    message_overflow_count = 0;
     NVIC_EnableIRQ(USART2_IRQn);
     uart_send_string("Errors reset successfully\r\n");
 }
@@ -181,6 +184,8 @@ void send_errors(){
     // Counting hardware overruns and dropped RX buffer bytes separately.
     uart_send_string_counter("UART Overruns", uart_overrun_count);
     uart_send_string_counter("Buffer Overflows", rx_overflow_count);
+    uart_send_string_counter("Message Overflows", message_overflow_count);
+
 }
 
 void send_status(){

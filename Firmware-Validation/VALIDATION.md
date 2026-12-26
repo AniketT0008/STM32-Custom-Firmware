@@ -174,3 +174,12 @@ This run demonstrates 100,000 exact PONG replies with the heartbeat output disab
 100 PINGs passed with one heartbeat and both counters zero. A subsequent long run timed out during setup and was stopped. Cause unresolved. Later COM5 diagnostics passed one PING and 3,000 sequential requests with 12 heartbeats and both counters zero before and after.
 
 User rerun with heartbeat enabled completed 100,000 PINGs with zero missing PONGs, 417 heartbeat lines inside the loop, zero UART overruns and zero buffer overflows. Two additional heartbeats (395 and 396) consumed setup reads. Both reset acknowledgements appeared during PING index 0. Next match setup acknowledgements explicitly.
+
+## STATUS burst retest with 32 message slots
+
+Flashed saved main.c (SHA256 prefix B8466F04) to NOD_F446RE. COM5 at 115200 with XON/XOFF. Confirmed heartbeat off and reset errors before 50 back-to-back STATUS writes. In 10.094 s, 740 bytes arrived with 2 complete replies, 2 Buffer Overflows lines, 0 Unknown command lines and fragments including HeartbeatSTATUS. ERRORS returned 0 UART overruns and 0 RX buffer overflows. Restored heartbeat. Message queue drops unmeasured because this version increments the counter on invalid length and omits it from ERRORS and RESET ERRORS.
+
+## 50 STATUS burst with message rejection counter (user runs)
+- 10.141 s. Setup reads returned heartbeats 20 and 21. ERRORS read stopped after three lines. UART overruns and RX drops zero. Message count unknown.
+- 10.172 s. Heartbeat off and reset acknowledged. ERRORS returned zero UART overruns, zero RX drops and 922 rejected message fragments.
+- Both runs counted one Buffer Overflows prefix and zero unknown commands. The reported 49 missing is based on that marker. Complete responses were not verified. Each STATUS attempts 20 enqueues including its acknowledgement.

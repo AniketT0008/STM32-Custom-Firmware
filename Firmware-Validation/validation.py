@@ -50,7 +50,7 @@ while time.monotonic() < deadline:
 elapsed = time.monotonic() - start
 print("Elapsed time:", elapsed, "seconds")
 
-send_r_command("ERRORS", 3)
+send_r_command("ERRORS", 4)
 
 print(f"Commands sent: {command_sent}\n"
       f"Successful responses: {response_count}\n"
