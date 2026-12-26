@@ -5,15 +5,18 @@
 #define RX_LOW_WATERMARK 16
 
 #define TX_BUFFER_SIZE 128
-#define MESSAGE_QUEUE_SIZE 8
+#define MESSAGE_QUEUE_SIZE 32
 #define MESSAGE_BUFFER_SIZE 128
 
 // The RX interrupt writes at rx_head and main reads from rx_tail.
-volatile uint8_t rx_buffer[MESSAGE_QUEUE_SIZE][RX_BUFFER_SIZE];
+volatile uint8_t rx_buffer[RX_BUFFER_SIZE];
 volatile uint8_t rx_head;
 volatile uint8_t rx_tail;
 volatile uint32_t rx_overflow_count;
 
+char message_buffer[MESSAGE_QUEUE_SIZE][MESSAGE_BUFFER_SIZE];
+uint8_t message_head = 0;
+uint8_t message_tail = 0;
 uint8_t send_index = 0;
 
 // Main writes at tx_head and the TX interrupt reads from tx_tail.
@@ -102,8 +105,38 @@ uint8_t uart_send_char(char a){
     return 1;
 }
 
-void uart_send_string(){
-    
+uint8_t uart_send_string(char a[]){
+    int len = str_length(a);
+
+    if(len == 0 || len >= MESSAGE_BUFFER_SIZE){
+        return 0;
+    }
+
+    //Checking the index of the letter rather then the message itself buffering
+    int head = (message_head + 1) % MESSAGE_QUEUE_SIZE;
+
+    //checking if you are the end of the message array
+    if(head == message_tail){
+        return 0;
+    }
+    for(int i = 0; i <= len; i++){
+        message_buffer[message_head][i] = a[i];
+    }
+    message_head = head;
+    return 1;
+}
+
+void update_tx(){
+    if(message_head == message_tail){
+        return;
+    }
+    if(uart_send_char(message_buffer[message_tail][send_index])){
+        send_index++;
+        if(message_buffer[message_tail][send_index] == '\0'){
+            message_tail = (message_tail+1) % MESSAGE_QUEUE_SIZE;
+            send_index = 0;
+        }
+    }
 }
 
 // Printing the label and decimal count on one line.
