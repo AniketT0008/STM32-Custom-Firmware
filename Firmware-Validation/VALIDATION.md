@@ -183,3 +183,12 @@ Flashed saved main.c (SHA256 prefix B8466F04) to NOD_F446RE. COM5 at 115200 with
 - 10.141 s. Setup reads returned heartbeats 20 and 21. ERRORS read stopped after three lines. UART overruns and RX drops zero. Message count unknown.
 - 10.172 s. Heartbeat off and reset acknowledged. ERRORS returned zero UART overruns, zero RX drops and 922 rejected message fragments.
 - Both runs counted one Buffer Overflows prefix and zero unknown commands. The reported 49 missing is based on that marker. Complete responses were not verified. Each STATUS attempts 20 enqueues including its acknowledgement.
+
+## Manual concatenation — 50 STATUS writes per run
+Saved firmware 75DCC699, eight enqueue attempts per STATUS. Both user runs lasted 10.156 s. Script counts Buffer Overflows prefixes, not complete responses.
+- Setup reads were heartbeats 27 and 28. UART overruns 0, RX drops 21, queue rejections 268. Script reported 3 markers, 4 unknown, 43 missing.
+- Heartbeat off and reset acknowledged. UART overruns 0, RX drops 22, queue rejections 276. Script reported 2 markers, 3 unknown, 45 missing.
+Rejection counts cannot be compared directly with the 20-fragment build. Cause of RX drops unconfirmed.
+
+### Python marker change, same firmware
+After clearing input and switching to the Message Overflows prefix, both setup acknowledgements arrived. 50 STATUS writes in a 10.187 s test. Four final-line markers, three unknown commands, 43 unaccounted. Zero UART overruns, 22 RX drops and 276 message rejections. Whole replies unverified.

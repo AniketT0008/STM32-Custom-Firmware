@@ -23,6 +23,7 @@ command_sent = 50
 
 stm = serial.Serial("COM5", 115200, timeout=1, xonxoff = True, write_timeout = 5)
 time.sleep(1)
+stm.reset_input_buffer()
 
 send_r_command("heartbeat off",1)
 send_r_command("reset errors",1)
@@ -38,7 +39,7 @@ deadline = time.monotonic() + 10
 while time.monotonic() < deadline:
     line = r_command()
 
-    if line.startswith(b"Buffer Overflows:"):
+    if line.startswith(b"Message Overflows:"):
         response_count += 1
 
     elif line == b'Unknown command\r\n':

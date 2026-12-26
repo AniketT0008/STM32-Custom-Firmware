@@ -80,14 +80,25 @@ uint32_t power(uint32_t base, int exponent){
     return x;
 }
 
-void number(uint32_t counter, char d[]){
+void number(uint32_t counter, char d[], char a[]){
     int x = length(counter);
+    int y = str_length(a);
+
+    for(int i = 0; i < y; i++){
+        d[i] = a[i];
+    }
+
+    d[y] = ':';
+    d[y+1] = ' ';
+
     for(int i = 0; i < x; i++){
         // Getting one digit at a time from left to right and adding '0' to get its ASCII character
-        d[i] = ((counter / power(10, (x-1)-i)) % 10) + '0';
+        d[y+2+i] = ((counter / power(10, (x-1)-i)) % 10) + '0';
     }
     // Adding '\0' so uart_send_string knows where to stop
-    d[x] = '\0';
+    d[y+x+2] = '\r';
+    d[y+x+3] = '\n';
+    d[y+x+4] = '\0';
 }
 
 // Trying to queue one byte. Returning 0 lets the caller retry if the buffer is full.
@@ -143,13 +154,11 @@ void update_tx(){
 
 // Printing the label and decimal count on one line.
 void uart_send_string_counter(char a[], uint32_t counter){
-    char d[12];
-    number(counter, d);
+    char d[128];
+    number(counter, d, a);
 
-    uart_send_string(a);
-    uart_send_string(": ");
     uart_send_string(d);
-    uart_send_string("\r\n");
+
 }
 
 // Counting unread bytes even when rx_head wraps back to zero.
