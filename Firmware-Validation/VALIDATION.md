@@ -208,3 +208,15 @@ DFA1CD7E, RX 128, TX 256, 255 usable message slots. Both setup commands acknowle
 
 ### XOFF receive measurement
 AF342195, user ran 50 STATUS commands in 10.531 s. Both setup commands acknowledged. 29 final-line markers, 1 unknown, 20 unaccounted. UART overruns 0, RX drops 82, message rejections 56. Maximum 363 received bytes between XOFF and XON writes to DR. This measures traffic during a pause request. Host reaction time, peak occupancy and reply completeness remain unverified.
+
+### TEST FLOW with automatic XON/XOFF
+7E0A2012, user run. Both setup acknowledgements received. PING sent after 0.5 s. Raw 0x13 preceded PONG (0.016 s), raw 0x11 preceded ERRORS. UART, RX and message errors zero. Maximum 6 bytes after XOFF. All six PING bytes arrived during the pause. Automatic pausing failed in this run. Driver and host receipt timing unverified.
+
+### TEST FLOW without PING
+Automatic flow control enabled. Elapsed 0.000 s measured only the TEST FLOW write. After a five-second sleep the ERRORS heading included 0x13 then 0x11. All four counters zero. Control-byte interval unmeasured.
+
+### TEST FLOW control-byte timing
+User run with xonxoff=False and no PING. Separate one-byte reads confirmed XOFF then XON, 4.547 s apart. All four counters zero. Timing matches ten 500 ms ticks with a partial first interval. Automatic host pausing remains unverified by this test.
+
+### TEST FLOW control-byte timing with automatic flow control enabled
+User run with xonxoff=True and no PING. Both one-byte checks passed, XOFF then XON 4.969 s apart. All four counters zero. Both bytes reached Python as in the 4.547 s disabled run. No transmission attempted during this pause.

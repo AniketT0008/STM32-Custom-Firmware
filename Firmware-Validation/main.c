@@ -11,6 +11,9 @@
 #define MESSAGE_HIGH_WATERMARK 16
 #define MESSAGE_LOW_WATERMARK 7
 
+volatile uint8_t flow_test_active;
+volatile uint8_t flow_test_counter;
+
 // The RX interrupt writes at rx_head and main reads from rx_tail.
 volatile uint8_t rx_buffer[RX_BUFFER_SIZE];
 volatile uint32_t rx_head;
@@ -260,7 +263,14 @@ void normalize_command(char command[]){
 
 void process_command(char command[]){
     normalize_command(command);
-    if(string_equal(command, "PING")){
+
+    if(string_equal(command, "TEST FLOW") && flow_test_active == 0){
+        flow_test_counter = 0;
+        flow_test_active = 1;
+        pending_control = 0X13;
+        USART2 -> CR1 |= (1<<7);
+    }
+    else if(string_equal(command, "PING")){
         uart_send_string("PONG\r\n");
     // Manual LED commands leave TIM2 running so the heartbeat can continue.
     }
@@ -309,6 +319,14 @@ void process_command(char command[]){
 
 // TIM2 interrupts the CPU every 500 ms
 void TIM2_IRQHandler(void){
+    if(flow_test_active == 1){
+        flow_test_counter++;
+        if(flow_test_counter >= 10){
+            pending_control = 0X11;
+            USART2 -> CR1 |= (1<<7);
+            flow_test_active = 0;
+        }
+    }
     if(led_auto){
         // Flipping PA5 to turn the LED on or off
         GPIOA->ODR ^= (1<<5);
@@ -320,6 +338,7 @@ void TIM2_IRQHandler(void){
 }
 
 void USART2_IRQHandler(void){
+
     // Saving SR first since reading DR can clear the flags I'm checking
     uint32_t status = USART2 -> SR; 
     // Checking if I received a character (RXNE, bit 5) or missed one (ORE, bit 3)
@@ -464,7 +483,9 @@ int main(){
 
     while(1){
         update_tx();
-        update_flow_control();
+        if(flow_test_active  != 1){
+            update_flow_control();
+        }
         if(rx_head != rx_tail){
             // Taking one byte from the RX buffer before checking what it means.
             uint8_t x = rx_buffer[rx_tail];
