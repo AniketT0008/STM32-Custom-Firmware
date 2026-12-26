@@ -39,7 +39,7 @@ deadline = time.monotonic() + 10
 while time.monotonic() < deadline:
     line = r_command()
 
-    if line.startswith(b"Message Overflows:"):
+    if line.startswith(b"Max Bytes After XOFF:"):
         response_count += 1
 
     elif line == b'Unknown command\r\n':
@@ -51,7 +51,7 @@ while time.monotonic() < deadline:
 elapsed = time.monotonic() - start
 print("Elapsed time:", elapsed, "seconds")
 
-send_r_command("ERRORS", 4)
+send_r_command("ERRORS", 5)
 
 print(f"Commands sent: {command_sent}\n"
       f"Successful responses: {response_count}\n"

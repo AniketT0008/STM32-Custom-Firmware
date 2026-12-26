@@ -192,3 +192,19 @@ Rejection counts cannot be compared directly with the 20-fragment build. Cause o
 
 ### Python marker change, same firmware
 After clearing input and switching to the Message Overflows prefix, both setup acknowledgements arrived. 50 STATUS writes in a 10.187 s test. Four final-line markers, three unknown commands, 43 unaccounted. Zero UART overruns, 22 RX drops and 276 message rejections. Whole replies unverified.
+
+### Priority XON/XOFF with RX and message watermarks
+User ran 50 STATUS writes on build 4110108B. Both setup acknowledgements received. In 10.156 s, 4 final-line markers, 4 unknown commands and 42 unaccounted. UART overruns 0, RX drops 18, message rejections 274. Complete replies and sender pause timing unverified.
+
+### Increased RX and message capacity
+E316C9A0, RX 128, message queue 64, TX 128. Both setup acknowledgements received. User sent 50 STATUS commands. 10.187 s, 8 ending markers, 0 unknown, 42 unaccounted. UART overruns 0, RX drops 0, message rejections 314. Full replies unverified.
+
+### TX capacity only
+F97DEC2A, TX 256. Both setup acknowledgements received. User sent 50 STATUS commands. 10.203 s, 8 ending markers, 0 unknown, 42 unaccounted. UART overruns 0, RX drops 0, message rejections 314. Same counts as TX 128. Complete replies unverified.
+
+### 256 message slots
+DFA1CD7E, RX 128, TX 256, 255 usable message slots. Both setup commands acknowledged. User sent 50 STATUS commands. In 10.500 s, 33 final-line markers, 4 unknown commands, 13 unaccounted. UART overruns 0, RX drops 48, message rejections 35. Complete responses and cause of RX drops unverified.
+- Repeat 1 (10.516 s) and repeat 2 (10.532 s) both acknowledged setup, counted 33 markers, 3 unknown and 14 unaccounted. Post-burst ERRORS reads each returned Unknown command then three timeouts. Counters unavailable for both. A partial command before ERRORS is possible but unconfirmed.
+
+### XOFF receive measurement
+AF342195, user ran 50 STATUS commands in 10.531 s. Both setup commands acknowledged. 29 final-line markers, 1 unknown, 20 unaccounted. UART overruns 0, RX drops 82, message rejections 56. Maximum 363 received bytes between XOFF and XON writes to DR. This measures traffic during a pause request. Host reaction time, peak occupancy and reply completeness remain unverified.

@@ -1,20 +1,28 @@
 #include "stm32f446xx.h"
 
-#define RX_BUFFER_SIZE 64
+#define RX_BUFFER_SIZE 128
 #define RX_HIGH_WATERMARK 48
 #define RX_LOW_WATERMARK 16
 
-#define TX_BUFFER_SIZE 128
-#define MESSAGE_QUEUE_SIZE 32
+#define TX_BUFFER_SIZE 256
+#define MESSAGE_QUEUE_SIZE 256
 #define MESSAGE_BUFFER_SIZE 128
+
+#define MESSAGE_HIGH_WATERMARK 16
+#define MESSAGE_LOW_WATERMARK 7
 
 // The RX interrupt writes at rx_head and main reads from rx_tail.
 volatile uint8_t rx_buffer[RX_BUFFER_SIZE];
-volatile uint8_t rx_head;
-volatile uint8_t rx_tail;
+volatile uint32_t rx_head;
+volatile uint32_t rx_tail;
 volatile uint32_t rx_overflow_count;
+uint8_t xoff_active = 0;
 
 char message_buffer[MESSAGE_QUEUE_SIZE][MESSAGE_BUFFER_SIZE];
+uint8_t command_ready;
+volatile uint32_t bytes_after_xoff;
+volatile uint32_t max_bytes_after_xoff;
+
 uint8_t message_head = 0;
 uint8_t message_tail = 0;
 uint8_t send_index = 0;
@@ -33,6 +41,8 @@ uint8_t rx_paused = 0;
 uint8_t heartbeat_enabled = 1;
 uint8_t command_overflow = 0;
 uint32_t heartbeat_count = 0;
+
+volatile uint8_t pending_control = 0;
 
 // Counting characters up to but excluding '\0'.
 int str_length(char a[]){
@@ -166,15 +176,22 @@ int rx_buffer_count(){
     return (rx_head - rx_tail + RX_BUFFER_SIZE) % RX_BUFFER_SIZE;
 }
 
+int message_buffer_count(){
+    return (message_head - message_tail + MESSAGE_QUEUE_SIZE) % MESSAGE_QUEUE_SIZE;
+}
+
 // Asking the sender to pause at 48 bytes and resume at 16 or fewer.
 void update_flow_control(void){
     uint8_t x = rx_buffer_count();
-    if(x >= RX_HIGH_WATERMARK && rx_paused == 0){
-        uart_send_char(0x13); // XOFF
+    uint8_t y = message_buffer_count();
+    if((x >= RX_HIGH_WATERMARK || y >= MESSAGE_HIGH_WATERMARK) && rx_paused == 0){
+        pending_control = 0x13; // XOFF
+        USART2 -> CR1 |= (1<<7);
         rx_paused = 1;
     }
-    else if(x <= RX_LOW_WATERMARK && rx_paused == 1){
-        uart_send_char(0x11); // XON        
+    else if((x <= RX_LOW_WATERMARK && y <= MESSAGE_LOW_WATERMARK) && rx_paused == 1){
+        pending_control = 0x11; // XONS
+        USART2 -> CR1 |= (1<<7);
         rx_paused = 0;
     }
 }
@@ -185,6 +202,7 @@ void reset_errors(){
     uart_overrun_count = 0;
     rx_overflow_count = 0;
     message_overflow_count = 0;
+    max_bytes_after_xoff = 0;
     NVIC_EnableIRQ(USART2_IRQn);
     uart_send_string("Errors reset successfully\r\n");
 }
@@ -194,7 +212,7 @@ void send_errors(){
     uart_send_string_counter("UART Overruns", uart_overrun_count);
     uart_send_string_counter("Buffer Overflows", rx_overflow_count);
     uart_send_string_counter("Message Overflows", message_overflow_count);
-
+    uart_send_string_counter("Max Bytes After XOFF", max_bytes_after_xoff);
 }
 
 void send_status(){
@@ -314,6 +332,9 @@ void USART2_IRQHandler(void){
         }
         // Only saving the byte if RXNE was set when I read SR
         if(((1<<5)&(status)) != 0 ){
+            if(xoff_active == 1){
+                bytes_after_xoff += 1;
+            }
             uint8_t next_head = (rx_head+1) % RX_BUFFER_SIZE;
              if(next_head == rx_tail){
                 // Dropping the incoming byte so I keep the unread ones.
@@ -322,13 +343,32 @@ void USART2_IRQHandler(void){
              else{
                 rx_buffer[rx_head] = data;
                 rx_head = next_head;
-             }
+            }
         }
     }
     // Checking TX separately since RX and TX share this interrupt.
     if(((1<<7)&(status)) && ((USART2->CR1)&(1<<7))){
+
+        if(pending_control != 0){
+            USART2 -> DR = pending_control;
+
+            if(pending_control == 0x13){
+                xoff_active = 1;
+                bytes_after_xoff = 0;
+            }
+            else if(pending_control == 0x11){
+                xoff_active = 0;
+                if(bytes_after_xoff>max_bytes_after_xoff){
+                    max_bytes_after_xoff = bytes_after_xoff;
+                }
+                bytes_after_xoff = 0;
+            }
+
+            pending_control = 0;
+
+        }
         // TXE means DR has room. TXEIE means I enabled the interrupt.
-        if(tx_tail != tx_head){
+        else if(tx_tail != tx_head){
             USART2 -> DR = tx_buffer[tx_tail];
             tx_tail = (tx_tail + 1) % TX_BUFFER_SIZE;
         }
