@@ -5,50 +5,57 @@ def send_command(x):
     x = x+"\r\n"
     stm.write(x.encode("ascii"))
 
-mismatch = 0
-heartbeat = 0
-pong = 0
+def r_command():
+    return stm.readline()
 
-stm = serial.Serial("COM5", 115200, timeout=1, xonxoff = True)
+def rp_command(x):
+    for i in range(x):
+        print(r_command())
+
+def send_r_command(x, y):
+    send_command(x)
+    rp_command(y)
+
+
+response_count = 0
+unexpected_response_count = 0
+command_sent = 50
+
+stm = serial.Serial("COM5", 115200, timeout=1, xonxoff = True, write_timeout = 5)
 time.sleep(1)
 
-stm.write(b"heartbeat on\r\n")
-print(stm.readline())
+send_r_command("heartbeat off",1)
+send_r_command("reset errors",1)
 
-stm.write(b"reset errors\r\n")
-print(stm.readline())
 
-stm.write(b"reset count\r\n")
-print(stm.readline())
+start = time.monotonic()
 
-for i in range(100000):
-    line = ""
-    pong = 0
-    stm.write(b"PING\r\n")
-    deadline = time.monotonic() + 1.0
+for i in range(command_sent):
+    send_command("STATUS")
 
-    while time.monotonic() < deadline and pong == 0:
-        line = stm.readline()
-        if line == b'PONG\r\n':
-            pong += 1
-        elif b"Heartbeat:" in line:
-            heartbeat += 1
-        elif line == b"":
-            break
-        else:
-            print("PONG: ", i, " ", line)
+deadline = time.monotonic() + 10
 
-    if line != b'PONG\r\n':
-        mismatch += 1
-    if((i+1) % 10000 == 0):
-        print("Completed:", i+1, "Missing:", mismatch)
+while time.monotonic() < deadline:
+    line = r_command()
 
-print("Missing PONGs:", mismatch)
-print("Heartbeat lines:", heartbeat)
+    if line.startswith(b"Buffer Overflows:"):
+        response_count += 1
 
-stm.write(b"ERRORS\r\n")
-print(stm.readline())
-print(stm.readline())
-print(stm.readline())
+    elif line == b'Unknown command\r\n':
+        unexpected_response_count += 1
+
+    if response_count + unexpected_response_count == command_sent:
+        break
+
+elapsed = time.monotonic() - start
+print("Elapsed time:", elapsed, "seconds")
+
+send_r_command("ERRORS", 3)
+
+print(f"Commands sent: {command_sent}\n"
+      f"Successful responses: {response_count}\n"
+      f"Unexpected responses: {unexpected_response_count}\n"
+      f"Missing responses: {command_sent - response_count - unexpected_response_count}\n"
+      f"Elapsed time: {elapsed:.3f} seconds")
 
 stm.close()

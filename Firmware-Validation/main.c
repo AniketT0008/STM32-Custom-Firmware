@@ -4,10 +4,23 @@
 #define RX_HIGH_WATERMARK 48
 #define RX_LOW_WATERMARK 16
 
+#define TX_BUFFER_SIZE 128
+#define MESSAGE_BUFFER_SIZE 128
+
 volatile uint8_t rx_buffer[RX_BUFFER_SIZE];
 volatile uint8_t rx_head;
 volatile uint8_t rx_tail;
 volatile uint32_t rx_overflow_count;
+
+char message_buffer[MESSAGE_BUFFER_SIZE];
+uint8_t send_index = 0;
+uint8_t message_busy = 0;
+
+volatile uint8_t tx_buffer[TX_BUFFER_SIZE];
+volatile uint8_t tx_head;
+volatile uint8_t tx_tail;
+volatile uint32_t tx_overflow_count;
+
 volatile uint8_t heartbeat_flag = 0; 
 volatile uint32_t uart_overrun_count = 0;
 volatile uint8_t led_auto = 1;
@@ -18,18 +31,68 @@ uint32_t heartbeat_count = 0;
 
 //Sending one character through PA2
 void uart_send_char(char a){
-    //Waiting for TXE (bit 7) so I can put the next character in DR
-    while(((1<<7) & (USART2->SR)) == 0){
+    
+    int head = (tx_head + 1) % TX_BUFFER_SIZE;
+
+    while(tx_head == tx_tail){
     }
     USART2->DR = a;
+    tx_head = (tx_head + 1) % TX_BUFFER_SIZE;
+    USART2 -> CR1 |= (1<<7);
 }
 
 void uart_send_string(char a[]){
-
+    
     //Sending one character at a time until I hit '\0'
     for(int i = 0; a[i] != '\0'; i++){
         uart_send_char(a[i]);
     }
+}
+
+int str_length(char a[]){
+    int count = 0;
+    while(1){
+        if(a[count] == '\0'){
+            return count;
+        }
+        count++;
+    }
+}
+
+uint8_t uart_queue_string(char a[]){
+    if(message_busy == 1){
+        return 0;
+    }
+
+    int x = str_length(a);
+
+    if(x>= MESSAGE_BUFFER_SIZE){
+        return 0;
+    }
+    for(int i = 0; i <= x; i++){
+        message_buffer[i] = a[i];
+    }
+    send_index = 0;
+    message_busy = 1;
+    return 1;
+}
+
+void update_tx(){
+    if(message_busy == 0){
+        return;
+    }
+    int head = (tx_head+1)%TX_BUFFER_SIZE;
+    if(head == tx_tail){
+        return;
+    }
+    tx_buffer[tx_head] = message_buffer[send_index];
+    tx_head = head;
+    send_index += 1;
+    if(message_buffer[send_index] == '\0'){
+        message_busy = 0;
+        send_index = 0;
+    }
+    USART2 -> CR1 |= (1<<7);
 }
 
 //Counting how many digits are in the number, including 0
@@ -46,15 +109,7 @@ int length(uint32_t a){
         count++;
     }
 }
-int str_length(char a[]){
-    int count = 0;
-    while(1){
-        if(a[count] == '\0'){
-            return count;
-        }
-        count++;
-    }
-}
+
 uint32_t power(uint32_t base, int exponent){
     uint32_t x = 1; 
     for(int i = 0; i < exponent; i++){
@@ -244,6 +299,15 @@ void USART2_IRQHandler(void){
              }
         }
     }
+    if(((1<<7)&(status)) && ((USART2->CR1)&(1<<7))){
+        if(tx_tail != tx_head){
+            USART2 -> DR = tx_buffer[tx_tail];
+            tx_tail = (tx_tail + 1) % TX_BUFFER_SIZE;
+        }
+        if(tx_tail == tx_head){
+            USART2 -> CR1 &= ~(1<<7);
+        }
+    }
 }
 
 int main(){
@@ -273,7 +337,6 @@ int main(){
     TIM2->EGR = 1;
     //Clearing UIF so I don't get an interrupt right away from setting UG
     TIM2->SR = 0;
-
 
 
     //Enabling the USART2 clock (bit 17)
