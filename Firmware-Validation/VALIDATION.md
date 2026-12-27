@@ -226,3 +226,9 @@ User ran driver_test.py with Python 3.11. GetCommState returned 1 and BaudRate 1
 
 ### Control character readback
 User reports XonChar and XoffChar both 0x00 with flow control enabled and disabled. Python 3.11 pySerial source assigns 0x11 and 0x13 respectively. Driver behavior and cause of mismatch unresolved.
+
+### Live COM5 test after confirmed XOFF
+Windows usbser, 115200. Heartbeats left on. Read 0x13 before submitting PING in both trials. Seconds from TEST FLOW, enabled PONG 0.594 and XON 4.891, disabled PONG 0.578 and XON 4.656. Sampled fXoffHold stayed 0, fOutX matched settings, both characters read back zero. Max bytes after XOFF rose from 0 to 6 on enabled trial and remained 6. No overruns or queue drops. Automatic pause ineffective on this path.
+
+### Manual XON/XOFF with receiver thread
+User confirmed HEARTBEAT OFF via the response queue. Controlled TEST FLOW run passed. Both setup acknowledgements received. can_send false before PING, PONG after 4.453 s, can_send true afterward. UART overruns, RX drops, message rejections and maximum bytes after XOFF all zero. Burst performance untested with manual flow control.
