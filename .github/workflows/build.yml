@@ -1,0 +1,34 @@
+name: Firmware build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  stm32:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install Arm toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
+      - name: Build STM32 firmware
+        run: python3 scripts/build_stm32.py
+  avr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install AVR toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-avr avr-libc
+      - name: Build AVR labs
+        run: |
+          mkdir -p build/avr
+          for source in AVR/labs/*.c; do
+            avr-gcc -mmcu=atmega328p -DF_CPU=16000000UL -Wall -Wextra -Os "$source" -o "build/avr/$(basename "$source" .c).elf"
+          done

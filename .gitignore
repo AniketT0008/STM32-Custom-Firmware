@@ -1,8 +1,23 @@
-# Generated AVR build artifacts
+# Build artifacts
+/build/
+**/build/
 *.elf
 *.hex
+*.bin
 *.o
+*.obj
+*.map
 *.eep
+*.log
 
-# Machine-specific VS Code compiler configuration
-.vscode/c_cpp_properties.json
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

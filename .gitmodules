@@ -1,0 +1,6 @@
+[submodule "STM32/CMSIS/Core"]
+	path = STM32/CMSIS/Core
+	url = https://github.com/ARM-software/CMSIS_5.git
+[submodule "STM32/CMSIS/Device"]
+	path = STM32/CMSIS/Device
+	url = https://github.com/STMicroelectronics/cmsis-device-f4.git

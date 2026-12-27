@@ -220,3 +220,9 @@ User run with xonxoff=False and no PING. Separate one-byte reads confirmed XOFF 
 
 ### TEST FLOW control-byte timing with automatic flow control enabled
 User run with xonxoff=True and no PING. Both one-byte checks passed, XOFF then XON 4.969 s apart. All four counters zero. Both bytes reached Python as in the 4.547 s disabled run. No transmission attempted during this pause.
+
+### Windows COM5 configuration readback
+User ran driver_test.py with Python 3.11. GetCommState returned 1 and BaudRate 115200 both times. With xonxoff=True, fOutX and fInX were 1 and 1. With False, both were 0. Configuration readback passed. Actual transmit pausing remains unresolved.
+
+### Control character readback
+User reports XonChar and XoffChar both 0x00 with flow control enabled and disabled. Python 3.11 pySerial source assigns 0x11 and 0x13 respectively. Driver behavior and cause of mismatch unresolved.
