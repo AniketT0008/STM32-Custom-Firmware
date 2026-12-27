@@ -244,3 +244,6 @@ User run passed marker and error checks. Both setup acknowledgements received. 1
 
 ### Single STATUS response validation
 User run passed all nine line checks in order, including CRLF and decimal formatting. Heartbeat output OFF, count 3291, LED AUTO. All three error counts and Max Bytes After XOFF read zero. Full validation across the 10,000-command burst remains pending.
+
+### Full validation of 10,000 STATUS replies
+User run passed normalization, invalid input, command length boundaries, recovery and final PING. All 10,000 nine-line replies passed format and counter checks (90,000 lines) in 139.422 s, about 71.7 replies/s. Heartbeat 4014 to 4291. UART overruns, RX drops and message rejections all zero. Maximum 56 bytes received during a completed XOFF interval. Forced message queue saturation remains untested by this run.
