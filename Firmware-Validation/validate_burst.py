@@ -1,4 +1,3 @@
-"""Run with Python 3.11 and pySerial. Leaves heartbeat output off."""
 import argparse
 import queue
 import threading

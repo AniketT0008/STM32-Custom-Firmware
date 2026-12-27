@@ -1,6 +1,6 @@
 #include "stm32f446xx.h"
 
-#define RX_BUFFER_SIZE 128
+#define RX_BUFFER_SIZE 256
 #define RX_HIGH_WATERMARK 64
 #define RX_LOW_WATERMARK 16
 
@@ -10,6 +10,7 @@
 
 #define MESSAGE_HIGH_WATERMARK 128
 #define MESSAGE_LOW_WATERMARK 32
+#define MAX_COMMAND_MESSAGES 9
 
 volatile uint8_t flow_test_active;
 volatile uint8_t flow_test_counter;
@@ -181,6 +182,10 @@ int rx_buffer_count(){
 
 int message_buffer_count(){
     return (message_head - message_tail + MESSAGE_QUEUE_SIZE) % MESSAGE_QUEUE_SIZE;
+}
+
+int message_buffer_free(){
+    return (MESSAGE_QUEUE_SIZE - 1) - message_buffer_count();
 }
 
 // Asking the sender to pause at 48 bytes and resume at 16 or fewer.
@@ -486,7 +491,11 @@ int main(){
         if(flow_test_active  != 1){
             update_flow_control();
         }
-        if(rx_head != rx_tail){
+        if(command_ready == 1 && message_buffer_free() >= MAX_COMMAND_MESSAGES){
+            process_command(command_buffer);
+            command_ready = 0;
+        }
+        if((rx_head != rx_tail) && command_ready == 0){
             // Taking one byte from the RX buffer before checking what it means.
             uint8_t x = rx_buffer[rx_tail];
             rx_tail = (rx_tail + 1) % RX_BUFFER_SIZE;
@@ -495,7 +504,7 @@ int main(){
                 // Ignoring empty lines, including the second byte of CRLF.
                 if(command_index > 0 && command_overflow == 0){
                     command_buffer[command_index] = '\0';
-                    process_command(command_buffer);
+                    command_ready = 1;
                 }
                 command_index = 0;
                 command_overflow = 0;
