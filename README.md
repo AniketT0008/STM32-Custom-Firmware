@@ -2,7 +2,7 @@
 
 A NUCLEO-F446RE runs a serial command interface written in register-level C. A Python client drives the board over the ST-LINK virtual COM port and checks each reply while the firmware continues servicing timer and UART interrupts.
 
-**Hardware result** — 10,000 complete STATUS replies passed all 90,000 line checks in 139.422 seconds. The board reported zero UART overruns, RX buffer drops and message queue rejections in that run.
+**Burst testing found an intermittent RX overflow.** One 10,000-command run passed all 90,000 line checks in 139.093 seconds. A repeat on the same configuration recorded 290 dropped RX bytes. A second repeat passed in 138.563 seconds. All three runs reported zero rejected messages.
 
 [Read the firmware](Firmware-Validation/main.c) · [Inspect the test](Firmware-Validation/validate_burst.py) · [See the bench results](Firmware-Validation/VALIDATION.md)
 
@@ -17,9 +17,17 @@ TIM2 drives a 500 ms heartbeat. USART2 runs at 115200 baud, 8N1. Both configurat
 
 A short STATUS request produces nine lines of output. During bursts, requests can arrive faster than replies leave. The firmware gives XOFF and XON priority over queued output. A Python receiver thread reads these bytes and controls a shared event that gates the next write. Commands already in transit can still arrive.
 
-On the tested Windows setup, PING reached the board during an automatic XOFF pause. With manual flow control, the same test took 4.453 seconds and the board counted zero bytes during the pause. The largest observed count during the full burst was 56 bytes.
+### How the firmware handles bursts
 
-**Open issue** — A sender that ignores XOFF can still overload the queues. Reserving room for an entire reply before executing a command remains future work.
+The parser keeps one complete command in RAM until the message queue has at least nine free slots. That gives even the longest reply, STATUS, room to fit. While a command waits, the main loop keeps moving outgoing bytes to the TX ring and checking flow control. The RX interrupt can still accept incoming bytes.
+
+| Queue | Usable capacity | Pause at | Resume at or below |
+|---|---:|---:|---:|
+| RX ring | 255 bytes | 64 | 16 |
+| Message queue | 255 messages of up to 127 bytes each | 128 | 32 |
+| TX ring | 255 bytes | — | — |
+
+Either high watermark requests a pause. Both queues must reach their low thresholds to resume. The Python client handles XOFF and XON explicitly because automatic flow control failed to pause writes on the tested Windows connection. A peer that keeps sending can still exhaust the RX ring.
 
 ## Get the source
 
@@ -49,11 +57,14 @@ Use Python 3.10 or newer. Close other serial terminals and substitute your board
 ~~~sh
 python -m pip install -r requirements.txt
 python -m serial.tools.list_ports
+python Firmware-Validation/validate_edges.py --port COM5
 python Firmware-Validation/validate_burst.py --port COM5 --count 50
 python Firmware-Validation/validate_burst.py --port COM5 --count 10000
 ~~~
 
-The validator disables heartbeat output, resets diagnostic counters and checks command normalization, invalid input, the 63-character boundary and recovery. It checks nine lines per STATUS reply, queries the error counters and ends with PING. It stops at the first failure. Send `HEARTBEAT ON` afterward to restore periodic output.
+Start the edge checks in LED AUTO mode. They exercise command framing, input limits, LED mode reports, heartbeat output and the timed XOFF/XON interval. Both scripts reset error counters and leave heartbeat output off on success.
+
+The burst validator checks command normalization, invalid input, the 63-character boundary and recovery. It checks nine lines per STATUS reply, queries the error counters and ends with PING. It stops at the first failure. Send `HEARTBEAT ON` afterward to restore periodic output.
 
 | Command | Effect |
 |---|---|

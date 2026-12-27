@@ -188,7 +188,7 @@ int message_buffer_free(){
     return (MESSAGE_QUEUE_SIZE - 1) - message_buffer_count();
 }
 
-// Asking the sender to pause at 48 bytes and resume at 16 or fewer.
+// Pausing when either queue reaches its high watermark and resuming when both are low.
 void update_flow_control(void){
     uint8_t x = rx_buffer_count();
     uint8_t y = message_buffer_count();
