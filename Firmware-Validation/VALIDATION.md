@@ -232,3 +232,15 @@ Windows usbser, 115200. Heartbeats left on. Read 0x13 before submitting PING in 
 
 ### Manual XON/XOFF with receiver thread
 User confirmed HEARTBEAT OFF via the response queue. Controlled TEST FLOW run passed. Both setup acknowledgements received. can_send false before PING, PONG after 4.453 s, can_send true afterward. UART overruns, RX drops, message rejections and maximum bytes after XOFF all zero. Burst performance untested with manual flow control.
+
+### Manual flow control - 50 STATUS burst
+User run passed the marker and error checks. Both setup acknowledgements received. 50 sent, 50 response-ending markers, 0 unexpected, 0 missing in 0.703 s. UART overruns 0, RX drops 0, message rejections 0. Maximum 29 bytes received during a completed XOFF interval. Individual response bodies and repeatability remain unverified.
+
+### Manual flow control - 1,000 STATUS burst
+User run passed marker and error checks. Both setup acknowledgements received. 1,000 sent, 1,000 ending markers, 0 unexpected, 0 missing in 13.844 s (72.2 markers/s). UART overruns, RX drops and message rejections all zero. Maximum 40 bytes received in a completed XOFF interval. Full response contents remain unverified.
+
+### Manual flow control - 10,000 STATUS burst
+User run passed marker and error checks. Both setup acknowledgements received. 10,000 sent, 10,000 ending markers, 0 unexpected, 0 missing in 139.125 s (71.9 markers/s). UART overruns, RX drops and message rejections all zero. Maximum 40 bytes received in a completed XOFF interval. Full response contents remain unverified.
+
+### Single STATUS response validation
+User run passed all nine line checks in order, including CRLF and decimal formatting. Heartbeat output OFF, count 3291, LED AUTO. All three error counts and Max Bytes After XOFF read zero. Full validation across the 10,000-command burst remains pending.

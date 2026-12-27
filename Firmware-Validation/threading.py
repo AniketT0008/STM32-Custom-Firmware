@@ -60,7 +60,7 @@ try:
     send_command("RESET ERRORS")
     print(read_response(5))
 
-    command_sent = 50
+    command_sent = 10000
     actual_sent = 0
     response_count = 0
     unexpected_response_count = 0
