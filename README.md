@@ -1,8 +1,8 @@
 # STM32 Custom Firmware
 
-A NUCLEO-F446RE runs a serial command interface written in register-level C. A Python client drives the board over the ST-LINK virtual COM port and checks each reply while the firmware continues servicing timer and UART interrupts.
+Bare-metal C firmware for the NUCLEO-F446RE. It configures GPIO, TIM2 and USART2 directly through registers. A serial command interface lets you control the onboard LED, monitor the heartbeat and inspect UART diagnostics while interrupts handle incoming and outgoing bytes.
 
-**Burst testing found an intermittent RX overflow.** One 10,000-command run passed all 90,000 line checks in 139.093 seconds. A repeat on the same configuration recorded 290 dropped RX bytes. A second repeat passed in 138.563 seconds. All three runs reported zero rejected messages.
+A multithreaded Python client exercises the board over the ST-LINK virtual COM port. Two of three 10,000-command stress runs passed all 90,000 line checks each. The [bench report](Firmware-Validation/VALIDATION.md) records all three runs.
 
 [Read the firmware](Firmware-Validation/main.c) · [Inspect the test](Firmware-Validation/validate_burst.py) · [See the bench results](Firmware-Validation/VALIDATION.md)
 
@@ -80,6 +80,12 @@ End commands with CR or LF. The parser accepts mixed case, underscores and extra
 ## Checks
 
 GitHub Actions builds the STM32 firmware and each AVR lab on pushes and pull requests. These checks compile the source and do not verify physical board behavior. Generated binaries are excluded from version control.
+
+## Future work
+
+**Improve RX reliability during sustained bursts.** One of three 10,000-command runs dropped 290 incoming bytes. During the longest observed XOFF interval, the board received 625 bytes. All three runs recorded zero message queue rejections.
+
+The next step is to measure how much data the host has already queued when it receives XOFF. Then test whether limiting outstanding writes prevents RX drops without reducing sustained throughput.
 
 ## Earlier work
 

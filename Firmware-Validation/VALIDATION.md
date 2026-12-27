@@ -1,6 +1,6 @@
 # STM32F446RE hardware validation
 
-**Verdict: intermittent RX loss under sustained STATUS traffic.** The firmware can complete a 10,000-command burst, but the same setup has also dropped incoming bytes. The response queue reported no rejections in the repeat that failed at reply 5,967.
+Two of three 10,000-command bursts passed all 90,000 line checks. The edge cases and short burst also passed. One sustained burst lost RX bytes, so repeatable delivery under this load remains [future work](../README.md#future-work).
 
 ## Test setup
 
