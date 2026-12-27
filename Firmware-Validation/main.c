@@ -1,15 +1,15 @@
 #include "stm32f446xx.h"
 
 #define RX_BUFFER_SIZE 128
-#define RX_HIGH_WATERMARK 48
+#define RX_HIGH_WATERMARK 64
 #define RX_LOW_WATERMARK 16
 
 #define TX_BUFFER_SIZE 256
 #define MESSAGE_QUEUE_SIZE 256
 #define MESSAGE_BUFFER_SIZE 128
 
-#define MESSAGE_HIGH_WATERMARK 16
-#define MESSAGE_LOW_WATERMARK 7
+#define MESSAGE_HIGH_WATERMARK 128
+#define MESSAGE_LOW_WATERMARK 32
 
 volatile uint8_t flow_test_active;
 volatile uint8_t flow_test_counter;
