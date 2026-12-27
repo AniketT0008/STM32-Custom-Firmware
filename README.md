@@ -1,4 +1,4 @@
-# STM32F446RE UART firmware and hardware validation
+# Custom STM32F446RE UART firmware and hardware validation
 
 A NUCLEO-F446RE runs a serial command interface written in register-level C. A Python client drives the board over the ST-LINK virtual COM port and checks each reply while the firmware continues servicing timer and UART interrupts.
 
@@ -24,8 +24,8 @@ On the tested Windows setup, PING reached the board during an automatic XOFF pau
 ## Get the source
 
 ~~~sh
-git clone --recurse-submodules https://github.com/AniketT0008/stm32f446re-firmware-validation.git
-cd stm32f446re-firmware-validation
+git clone --recurse-submodules https://github.com/AniketT0008/stm32f446re-custom-firmware-and-validation.git
+cd stm32f446re-custom-firmware-and-validation
 ~~~
 
 For an existing clone, run `git submodule update --init --recursive`. The pinned CMSIS core and STM32F4 device repositories supply the headers, startup assembly and system source.
