@@ -24,8 +24,8 @@ On the tested Windows setup, PING reached the board during an automatic XOFF pau
 ## Get the source
 
 ~~~sh
-git clone --recurse-submodules https://github.com/AniketT0008/bare-metal-firmware-labs.git
-cd bare-metal-firmware-labs
+git clone --recurse-submodules https://github.com/AniketT0008/stm32f446re-firmware-validation.git
+cd stm32f446re-firmware-validation
 ~~~
 
 For an existing clone, run `git submodule update --init --recursive`. The pinned CMSIS core and STM32F4 device repositories supply the headers, startup assembly and system source.
